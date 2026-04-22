@@ -1,0 +1,248 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TTSET GLOBAL LTD — AI Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="{% static 'chatbot/css/style.css' %}" />
+</head>
+<body>
+
+  <!-- ░░ AMBIENT BACKGROUND ░░ -->
+  <div class="bg-scene">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <canvas id="particle-canvas"></canvas>
+  </div>
+
+  <!-- ░░ APP SHELL ░░ -->
+  <div class="app-shell">
+
+    <!-- ── SIDEBAR ── -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark"><span>T</span></div>
+        <div class="logo-text">
+          <strong>TTSET</strong>
+          <small>GLOBAL LTD</small>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" onclick="clearChat()">
+          <i class="fa-solid fa-plus"></i><span>New Chat</span>
+        </button>
+        <button class="nav-item" onclick="toggleHistory()">
+          <i class="fa-solid fa-clock-rotate-left"></i><span>History</span>
+        </button>
+        <button class="nav-item" onclick="toggleTopics()">
+          <i class="fa-solid fa-bolt"></i><span>Quick Topics</span>
+        </button>
+        <button class="nav-item" onclick="toggleKnowledgePanel()">
+          <i class="fa-solid fa-book-open"></i><span>Knowledge Base</span>
+        </button>
+      </nav>
+
+      <!-- Knowledge Base Mini Panel -->
+      <div class="kb-mini" id="kb-mini">
+        <p class="kb-mini-label"><i class="fa-solid fa-database"></i> Loaded Documents</p>
+        <div class="kb-doc-list" id="kb-doc-list">
+          {% if documents %}
+            {% for doc in documents %}
+            <div class="kb-doc-item" data-id="{{ doc.id }}">
+              <i class="fa-solid {% if doc.file_type == 'pdf' %}fa-file-pdf{% elif doc.file_type == 'docx' %}fa-file-word{% else %}fa-file-lines{% endif %}"></i>
+              <span>{{ doc.title|truncatechars:22 }}</span>
+              <button class="kb-doc-del" onclick="deleteDocument({{ doc.id }}, this)" title="Remove">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            {% endfor %}
+          {% else %}
+            <p class="kb-empty">No documents loaded</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="status-dot"></div>
+        <span>AI Online</span>
+      </div>
+    </aside>
+
+    <!-- ── CHAT PANEL ── -->
+    <main class="chat-panel">
+
+      <!-- TOPBAR -->
+      <header class="topbar">
+        <button class="menu-toggle" onclick="toggleSidebar()">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="topbar-title">
+          <div class="bot-avatar-sm">
+            <div class="pulse-ring"></div>
+            <i class="fa-solid fa-robot"></i>
+          </div>
+          <div>
+            <p class="bot-name">TTSET Assistant</p>
+            <p class="bot-status"><span class="live-dot"></span> Always here for you</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn tts-toggle-btn tts-on" id="tts-toggle" title="Voice ON — click to mute" onclick="toggleTTS()">
+            <i class="fa-solid fa-volume-high"></i>
+          </button>
+          <button class="icon-btn" title="Clear chat" onclick="clearChat()">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- QUICK TOPICS DRAWER -->
+      <div class="topics-drawer" id="topics-drawer">
+        <p class="drawer-label">Suggested Topics</p>
+        <div class="chips-row">
+          <button class="chip" onclick="injectPrompt('What services do you offer?')"><i class="fa-solid fa-briefcase"></i> Services</button>
+          <button class="chip" onclick="injectPrompt('Tell me about your training programs')"><i class="fa-solid fa-graduation-cap"></i> Training</button>
+          <button class="chip" onclick="injectPrompt('Where are you located?')"><i class="fa-solid fa-location-dot"></i> Location</button>
+          <button class="chip" onclick="injectPrompt('How can I contact you?')"><i class="fa-solid fa-phone"></i> Contact</button>
+          <button class="chip" onclick="injectPrompt('Summarise the document')"><i class="fa-solid fa-file-lines"></i> Summarise Doc</button>
+          <button class="chip" onclick="injectPrompt('Extract key points from the document')"><i class="fa-solid fa-list-check"></i> Key Points</button>
+        </div>
+      </div>
+
+      <!-- MESSAGES AREA -->
+      <div class="messages-area" id="chat-box">
+        <div class="welcome-card" id="welcome-card">
+          <div class="welcome-icon"><i class="fa-solid fa-robot"></i></div>
+          <h2>Hello, I'm your TTSET Assistant</h2>
+          <p>{{ welcome_text }}</p>
+          <div class="welcome-chips">
+            <button class="chip" onclick="injectPrompt('What services do you offer?')">Services</button>
+            <button class="chip" onclick="injectPrompt('Tell me about training')">Training</button>
+            <button class="chip" onclick="injectPrompt('Where are you located?')">Location</button>
+            <button class="chip" onclick="injectPrompt('How do I contact you?')">Contact</button>
+            <button class="chip" onclick="toggleKnowledgePanel()"><i class="fa-solid fa-upload"></i> Upload Doc</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- INPUT BAR -->
+      <div class="input-zone">
+        <div class="input-bar" id="input-bar">
+          <button class="mic-btn" id="mic-btn" title="Voice input (click to speak)">
+            <i class="fa-solid fa-microphone" id="mic-icon"></i>
+          </button>
+          <textarea id="user-input" class="chat-input" placeholder="Ask me anything… or upload a document →" rows="1" maxlength="500"></textarea>
+          <button class="send-btn" id="send-btn" title="Send message">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+        <p class="input-hint">TTSET AI · Voice Agent · Web Research · <span id="kb-status">No documents loaded</span></p>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ░░ KNOWLEDGE BASE PANEL ░░ -->
+  <div class="kb-overlay" id="kb-overlay" onclick="toggleKnowledgePanel()"></div>
+  <div class="kb-panel" id="kb-panel">
+    <div class="kb-header">
+      <div>
+        <h3><i class="fa-solid fa-book-open"></i> Knowledge Base</h3>
+        <p class="kb-subtitle">Upload documents for the chatbot to learn from</p>
+      </div>
+      <button onclick="toggleKnowledgePanel()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- Upload Zone -->
+    <div class="upload-zone" id="upload-zone">
+      <div class="upload-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+      <p class="upload-title">Drop your file here</p>
+      <p class="upload-sub">Supports PDF, DOCX, TXT</p>
+      <label class="upload-btn">
+        <i class="fa-solid fa-folder-open"></i> Browse File
+        <input type="file" id="doc-file-input" accept=".pdf,.docx,.txt" hidden />
+      </label>
+    </div>
+
+    <!-- Upload Form (shown after file selected) -->
+    <div class="upload-form" id="upload-form" style="display:none;">
+      <div class="selected-file" id="selected-file-info"></div>
+      <input type="text" id="doc-title-input" class="doc-title-input" placeholder="Document title (optional)" />
+      <div class="upload-form-actions">
+        <button class="btn-cancel" onclick="cancelUpload()">Cancel</button>
+        <button class="btn-upload" id="btn-upload-confirm" onclick="confirmUpload()">
+          <i class="fa-solid fa-upload"></i> Upload & Process
+        </button>
+      </div>
+    </div>
+
+    <!-- Upload Progress -->
+    <div class="upload-progress" id="upload-progress" style="display:none;">
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-fill"></div></div>
+      <p id="progress-label">Processing document…</p>
+    </div>
+
+    <!-- Loaded Documents -->
+    <div class="kb-docs-section">
+      <p class="kb-docs-label">Loaded Documents <span class="kb-count" id="kb-count">{{ documents|length }}</span></p>
+      <div class="kb-docs-grid" id="kb-docs-grid">
+        {% if documents %}
+          {% for doc in documents %}
+          <div class="kb-doc-card" id="doc-card-{{ doc.id }}">
+            <div class="doc-icon {% if doc.file_type == 'pdf' %}pdf{% elif doc.file_type == 'docx' %}docx{% else %}txt{% endif %}">
+              <i class="fa-solid {% if doc.file_type == 'pdf' %}fa-file-pdf{% elif doc.file_type == 'docx' %}fa-file-word{% else %}fa-file-lines{% endif %}"></i>
+            </div>
+            <div class="doc-info">
+              <p class="doc-title">{{ doc.title|truncatechars:30 }}</p>
+              <p class="doc-meta">{{ doc.file_type|upper }} · {{ doc.uploaded_at|date:"M d, Y" }}</p>
+            </div>
+            <button class="doc-del-btn" onclick="deleteDocument({{ doc.id }}, this)" title="Delete">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="kb-empty-msg" id="kb-empty-msg">No documents uploaded yet. Upload one above to get started.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Task Shortcuts -->
+    <div class="kb-tasks">
+      <p class="kb-docs-label">Document Tasks</p>
+      <div class="chips-row">
+        <button class="chip" onclick="injectPrompt('Summarise the document'); toggleKnowledgePanel()"><i class="fa-solid fa-align-left"></i> Summarise</button>
+        <button class="chip" onclick="injectPrompt('Extract key points from the document'); toggleKnowledgePanel()"><i class="fa-solid fa-list-check"></i> Key Points</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ░░ HISTORY PANEL ░░ -->
+  <div class="history-overlay" id="history-overlay" onclick="toggleHistory()"></div>
+  <div class="history-panel" id="history-panel">
+    <div class="history-header">
+      <h3>Chat History</h3>
+      <button onclick="toggleHistory()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="history-list" id="history-list">
+      <p class="empty-history">No history yet. Start chatting!</p>
+    </div>
+  </div>
+
+  <!-- Pass Django data to JS -->
+  <script>
+    window.TTSET = {
+      csrfToken: '{{ csrf_token }}',
+      docCount: {{ documents|length }},
+    };
+  </script>
+  <script src="{% static 'chatbot/js/chatbot.js' %}"></script>
+</body>
+</html>
